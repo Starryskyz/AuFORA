@@ -3,7 +3,13 @@ export COCOTB_RESOLVE_X
 
 TOPLEVEL_LANG = verilog
 
-SIM ?= verilator
+# `make vcs` is a shortcut for `make SIM=vcs`.
+SIM ?= $(if $(filter vcs,$(MAKECMDGOALS)),vcs,verilator)
+SIM := $(SIM)
+export SIM
+.DEFAULT_GOAL := sim
+
+
 WAVES ?= 0
 
 COCOTB_HDL_TIMEUNIT = 1ns
@@ -12,7 +18,7 @@ COCOTB_HDL_TIMEPRECISION = 1ns
 DUT      = test_cgra
 CGRA     = AuFORAWithAXI
 TOPLEVEL = $(DUT)
-MODULE   = $(DUT)
+MODULE   = test_cgra
 
 VERILOG_SOURCES += $(PWD)/circuits/$(DUT).v $(PWD)/circuits/$(CGRA).v
 # VERILOG_SOURCES += $(DUT).v $(CGRA).v
@@ -32,7 +38,7 @@ export PARAM_RUSER_WIDTH := 1
 
 #axil parameters
 export PARAM_AXIL_DATA_WIDTH := 32
-export PARAM_AXIL_ADDR_WIDTH := 10
+export PARAM_AXIL_ADDR_WIDTH := 7
 export PARAM_AXIL_STRB_WIDTH := $(shell expr $(PARAM_AXIL_DATA_WIDTH) / 8)
 
 ifeq ($(SIM),icarus)
@@ -43,10 +49,15 @@ ifeq ($(SIM),icarus)
 
 
 else ifeq ($(SIM),verilator)
+#     ifneq ($(filter default undefined,$(origin CXX)),)
+#         CXX := $(or $(wildcard $(abspath ../llvm-project/install/bin/clang++)),clang++)
+#     endif
+#     BUILD_ARGS ?= CXX=$(CXX) OPT_FAST=-O2 OPT_SLOW=-O2
 
     EXTRA_ARGS += -Wno-SELRANGE
     EXTRA_ARGS += -Wno-WIDTH
     EXTRA_ARGS += -Wno-CASEINCOMPLETE
+#     EXTRA_ARGS += -Wno-fatal ###
 
     EXTRA_ARGS += $(foreach v,$(filter PARAM_%,$(.VARIABLES)), \
         -G$(subst PARAM_,,$(v))=$($(v)))
@@ -60,9 +71,24 @@ else ifeq ($(SIM),verilator)
         EXTRA_ARGS += --trace-structs
     endif
 
+else ifeq ($(SIM),vcs)
+    # Keep VCS artefacts separate from Verilator/Icarus builds.
+    SIM_BUILD ?= sim_build
+
+    COMPILE_ARGS += $(foreach v,$(filter PARAM_%,$(.VARIABLES)), \
+        -pvalue+$(TOPLEVEL).$(subst PARAM_,,$(v))=$($(v)))
+
+    # cocotb invokes compilation from SIM_BUILD, simulation from this directory.
+    COMPILE_ARGS += -l compile.log
+    SIM_ARGS += -l $(SIM_BUILD)/vcs-sim.log
+    SIM_ARGS += -k $(SIM_BUILD)/ucli.key
+
 endif
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
+
+.PHONY: vcs
+vcs: sim
 
 clean::
 	@rm -rf sim_build
