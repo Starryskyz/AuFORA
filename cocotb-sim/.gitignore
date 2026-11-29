@@ -9,3 +9,4 @@ dump.vcd
 build/
 oss-cad-suite/
 oss-cad-suite-*.tgz
+src/*.egg-info/

@@ -1,6 +1,0 @@
-<testsuites name="results">
-  <testsuite name="all" package="all">
-    <property name="random_seed" value="1795953146" />
-    <testcase name="cgra_run_top_intvecadd_001" classname="test_cgra" file="/data/jrzhang/date27aufora/AuFORA/cocotb-sim/.venv/lib/python3.12/site-packages/cocotb/regression.py" lineno="727" time="9.800719499588013" sim_time_ns="21781.0" ratio_time="2222.3878564135616" />
-  </testsuite>
-</testsuites>

@@ -1,34 +1,56 @@
-# 原生 cocotb 仿真环境
+# 本目录的共用仿真环境
 
-本目录的原生仿真可以独立安装和运行：
+原生 cocotb/Verilator 和 CUDA LUT 的全部代码、脚本、环境与缓存均在
+`AuFORA/cocotb-sim`。`.venv` 是本目录内的真实环境目录，不是外部链接。
+
+```text
+cocotb-sim/
+├── .venv/
+├── requirements.txt           # 原生 Python 依赖
+├── pyproject.toml             # 可选 CUDA LUT 包及测试配置
+├── src/cuda_lut/              # CUDA LUT/SRAM、AXI 和调度器
+├── scripts/
+│   ├── setup_env.sh           # 原生安装；--cuda 添加 GPU 依赖
+│   ├── setup_yosys.sh
+│   ├── run_aufora.py
+│   ├── compare_verilator.py
+│   └── profile_aufora.py
+├── tests/
+├── docs/
+├── oss-cad-suite/
+├── circuits/
+├── server/
+├── workspace/
+├── build/                     # 模型、CUDA 库和报告
+└── sim_build*/
+```
+
+原生环境：
 
 ```bash
-bash scripts/setup_env.sh
+make setup-env
 source .venv/bin/activate
 make -j8 SIM=verilator
 ```
 
-`requirements.txt` 只包含 cocotb、cocotbext-axi 和 NumPy，不安装 GPU 后端。
-新环境创建在 `cocotb-sim/.venv`。当前工作区的 `.venv` 是此前共用环境的链接，
-可继续用于原生仿真，安装脚本会复用它，无需重新创建。
+在同一个环境添加并运行 CUDA LUT：
 
-```text
-cocotb-sim/
-├── .venv/                    # Python 环境，可复用现有链接
-├── requirements.txt
-├── scripts/
-│   ├── setup_env.sh          # 原生 Python 依赖
-│   └── setup_yosys.sh        # 指定 OSS CAD Suite 版本
-├── oss-cad-suite/            # 本地安装的工具
-├── circuits/
-├── server/
-├── workspace/
-└── sim_build*/               # 原生模拟器编译结果
+```bash
+make setup-cuda-lut
+make setup-yosys              # 首次综合需要可用的 Yosys
+source .venv/bin/activate
+make cuda-lut JOBS=10
 ```
 
-Yosys 下载的完整 curl/tar 命令见 [README](README.md)。
-`make setup-yosys` 不依赖 cocotb 或 GPU 项目。
-正常 `make SIM=verilator` 直接编译 RTL；CUDA LUT 的逻辑综合由其后端自动完成。
+已有依赖和有效模型缓存会复用。Yosys 的完整下载命令见 [README](README.md)。
+CUDA 首次运行按需自动综合；原生 Verilator 直接编译 RTL。
+源码位置和输出目录都按本目录解析，不依赖同级独立项目。
 
-如果把 OSS CAD Suite 的 bin 加入 PATH，之后再激活 `.venv`，可保证 Python
-和 cocotb 工具优先使用本项目环境。`YOSYS` 可指定另一个 Yosys 可执行文件。
+若把 OSS CAD Suite 的 bin 加入 PATH，应随后激活 `.venv`，确保 Python 和
+cocotb 工具优先使用本地环境。`YOSYS` 和 `CUDA_HOME` 可指定系统工具位置。
+
+## 备用源码
+
+工作区根目录的 [tensorlut4cgra](../../tensorlut4cgra/README.md) 只用于备份历史
+TensorLUT/TensorCore 源码、研究记录和当前 CUDA LUT 快照。日常运行仍全部在
+本目录完成，不从备份目录导入代码或跳转执行。

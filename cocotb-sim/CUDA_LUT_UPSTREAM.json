@@ -1,0 +1,7 @@
+{
+  "source": "TensorLUT local working tree",
+  "snapshot_date": "2026-11-29",
+  "license": "MIT; see LICENSE",
+  "scope": "Derived CUDA LUT/SRAM compiler, GPU AXI bus drivers and coroutine scheduler, adapted for AuFORA CGRA",
+  "package": "cuda_lut"
+}

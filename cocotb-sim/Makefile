@@ -1,17 +1,19 @@
 # Setup targets do not require cocotb to be installed yet.
-ifneq ($(filter setup-env setup-yosys,$(MAKECMDGOALS)),)
-.PHONY: setup-env setup-yosys
+ifneq ($(filter setup-env setup-yosys setup-cuda-lut,$(MAKECMDGOALS)),)
+.PHONY: setup-env setup-yosys setup-cuda-lut
 setup-env:
 	bash scripts/setup_env.sh
 setup-yosys:
 	bash scripts/setup_yosys.sh
+setup-cuda-lut:
+	bash scripts/setup_env.sh --cuda
 else
 # CUDA LUT runs directly in Python; native simulators use cocotb makefiles.
-ifneq ($(filter cuda-lut compare-cuda-lut setup-cuda-lut,$(MAKECMDGOALS)),)
+ifneq ($(filter cuda-lut compare-cuda-lut,$(MAKECMDGOALS)),)
 SIM := cuda-lut
 endif
 ifeq ($(SIM),cuda-lut)
-CUDA_LUT_ROOT ?= $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../../tensorlut4cgra)
+CUDA_LUT_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 CUDA_LUT_PYTHON ?= $(CUDA_LUT_ROOT)/.venv/bin/python
 BATCH ?= 1
 JOBS ?= 1
@@ -19,15 +21,12 @@ CONCURRENT ?= 0
 CUDA_LUT_ARGS ?=
 COMPARE_ARGS ?=
 .DEFAULT_GOAL := sim
-.PHONY: sim cuda-lut compare-cuda-lut setup-cuda-lut
+.PHONY: sim cuda-lut compare-cuda-lut
 sim:
-	cd "$(CUDA_LUT_ROOT)" && "$(CUDA_LUT_PYTHON)" scripts/run_aufora.py --aufora "$(abspath ..)" --batch $(BATCH) --jobs $(JOBS) $(if $(filter 1,$(CONCURRENT)),--concurrent,) $(CUDA_LUT_ARGS)
+	"$(CUDA_LUT_PYTHON)" "$(CUDA_LUT_ROOT)/scripts/run_aufora.py" --aufora "$(abspath $(CUDA_LUT_ROOT)/..)" --batch $(BATCH) --jobs $(JOBS) $(if $(filter 1,$(CONCURRENT)),--concurrent,) $(CUDA_LUT_ARGS)
 cuda-lut: sim
 compare-cuda-lut:
-	cd "$(CUDA_LUT_ROOT)" && "$(CUDA_LUT_PYTHON)" scripts/compare_verilator.py --aufora "$(abspath ..)" $(COMPARE_ARGS)
-setup-cuda-lut:
-	bash "$(CUDA_LUT_ROOT)/scripts/setup_env.sh"
-	@if [ ! -e .venv ] && [ ! -L .venv ]; then ln -s "$(CUDA_LUT_ROOT)/.venv" .venv; fi
+	"$(CUDA_LUT_PYTHON)" "$(CUDA_LUT_ROOT)/scripts/compare_verilator.py" --aufora "$(abspath $(CUDA_LUT_ROOT)/..)" $(COMPARE_ARGS)
 else
 # Native cocotb and the GPU backend share .venv. Resolve local Python modules
 # here so switching backends does not require extra PYTHONPATH exports.

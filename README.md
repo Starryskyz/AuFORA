@@ -33,20 +33,19 @@ To be updated
 
 ## Cocotb Verification
 
-原生 cocotb/Verilator 的环境、脚本和说明位于 `cocotb-sim`。
+原生 Verilator 和 CUDA LUT 仿真的全部代码、环境、脚本和缓存都在 `cocotb-sim`。
 
 ```bash
 cd cocotb-sim
-bash scripts/setup_env.sh
+make setup-env
 source .venv/bin/activate
 make -j8 SIM=verilator
-```
 
-需要 CUDA LUT 自动综合时，可在同一目录安装 Yosys：
-
-```bash
+# 在同一环境启用 CUDA LUT
+make setup-cuda-lut
 make setup-yosys
+make cuda-lut JOBS=10
 ```
 
-原生 Verilator 仿真直接编译 RTL；CUDA LUT 由后端按需自动综合。
-具体安装命令和环境布局见 [仿真说明](cocotb-sim/README.md)。
+CUDA LUT 首次运行会自动综合并缓存模型；后续复用。原生 Verilator 直接编译 RTL。
+详细参数、工具下载及目录布局见 [仿真说明](cocotb-sim/README.md)。

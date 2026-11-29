@@ -1,0 +1,28 @@
+[project]
+name = "aufora-cuda-lut"
+version = "0.1.0"
+description = "Cycle-based CUDA LUT and SRAM simulation for AuFORA CGRA"
+requires-python = ">=3.12"
+license = {text = "MIT"}
+dependencies = ["numpy", "torch==2.6.0+cu124", "cocotb~=1.9.2", "cocotbext-axi==0.1.26"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools]
+license-files = ["CUDA_LUT_LICENSE"]
+
+[tool.setuptools.package-data]
+"cuda_lut.kernels" = ["*.cu"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not integration'"
+markers = ["integration: full CGRA GEMM on a CUDA GPU"]

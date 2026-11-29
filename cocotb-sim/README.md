@@ -10,8 +10,8 @@ source .venv/bin/activate
 make -j8 SIM=verilator
 ```
 
-Python 依赖只有 `requirements.txt` 中的 cocotb、cocotbext-axi 和 NumPy。
-安装脚本创建或复用本目录 `.venv`，无需启动 GPU 项目或配置 CUDA。
+原生仿真的 Python 依赖为 `requirements.txt` 中的 cocotb、cocotbext-axi 和 NumPy。
+CUDA LUT 的代码、脚本、环境和缓存也都位于本目录。
 Makefile 自动加入 `server/` 和 `workspace/` 的 Python 导入路径。
 
 ## 依赖安装
@@ -20,6 +20,8 @@ Makefile 自动加入 `server/` 和 `workspace/` 的 Python 导入路径。
 
 推荐使用 Python 3.12。`scripts/setup_env.sh` 优先使用 uv；没有 uv 时使用
 venv/pip。已有 `.venv` 可直接激活，环境布局见 [ENVIRONMENT.md](ENVIRONMENT.md)。
+CUDA LUT 首次安装用 `make setup-cuda-lut`，在同一 `.venv` 中安装 PyTorch 2.6.0+cu124
+和本目录的 `cuda_lut` 包，无需另一个项目或环境。
 
 ### 2. Verilator
 
@@ -61,17 +63,52 @@ yosys -V
 安装位置为本目录 `oss-cad-suite/`；脚本将压缩包缓存到 `build/downloads/`。
 该发行包适用于 Linux x86_64，包含 Yosys/ABC。已有安装通过 `YOSYS` 指定。
 
-## CUDA LUT 的自动综合
+## CUDA LUT 仿真
 
-启用 CUDA LUT 仿真时，后端会在模型缓存缺失或 RTL/综合前端改变时自动调用
-Yosys。无需手动预综合。若 Yosys 安装在本目录，启动前设置：
+所有命令都在当前 `cocotb-sim` 目录运行：
 
 ```bash
-export YOSYS="$PWD/oss-cad-suite/bin/yosys"
-make cuda-lut
+# 首次安装 GPU 依赖；已经安装过可跳过
+make setup-cuda-lut
+source .venv/bin/activate
+
+make cuda-lut                       # 单实例、一次任务
+make cuda-lut BATCH=1 JOBS=10        # 同一实例顺序执行十次，输入不同
+make cuda-lut BATCH=32 JOBS=1        # 三十二个独立实例
 ```
 
-原生 `make SIM=verilator` 直接编译 RTL，不经过这一步。
+入口直接运行本目录 `scripts/run_aufora.py`，源码为 `src/cuda_lut/`。
+`BATCH` 是独立实例数，`JOBS` 是每实例任务数；任务之间不复位。
+`CONCURRENT=1` 可用多个 stream 竞争同一实例。
+
+首次运行、模型缓存缺失或 RTL/综合前端改变时，自动调用 Yosys 综合
+`circuits/AuFORAWithAXI.v`；已有有效缓存则直接加载。
+本目录 `oss-cad-suite/bin/yosys` 会自动识别，也可设置 `YOSYS` 或通过
+`CUDA_LUT_ARGS="--yosys /path/to/yosys"` 指定。
+
+模型、综合日志和签名写入 `build/model/`；CUDA 库缓存为 `build/cuda/`。
+默认结果为 `build/gemm_result.json`。需要强制重综合时：
+
+```bash
+make cuda-lut CUDA_LUT_ARGS="--rebuild"
+```
+
+该步骤保留 SRAM，只把普通逻辑映射为 CUDA LUT。原生 `make SIM=verilator`
+直接编译 RTL，不经过这一步。详细流程见 [综合说明](docs/synthesis.md)。
+
+## 比较与测试
+
+```bash
+make compare-cuda-lut COMPARE_ARGS="--runs 1 --batches 1 --jobs 10 --verilator-threads 32 --output build/timing_seq10"
+python -m pytest -q
+python -m pytest -q -m integration
+python scripts/profile_aufora.py --batch 1 --profile-output build/profiling/cuda.json
+```
+
+CUDA 测试与比较需先安装 `make setup-cuda-lut`。比较仅包含 Verilator 和 CUDA LUT，
+使用相同输入并校验每次输出，分别记录执行时间和含启动/初始化的总耗时。
+非默认线程数用独立 Verilator 编译目录。测试只覆盖实际 CGRA SRAM、运行时和 GEMM。
+架构与计时口径见 [架构说明](docs/architecture.md)、[计时说明](docs/benchmarks.md)。
 
 ## 原生 server 与 C++ API
 
