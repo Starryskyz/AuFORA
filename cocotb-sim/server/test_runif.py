@@ -1,7 +1,8 @@
 from typing import Union, List, Optional, Dict, Any, Tuple, Callable
 from dataclasses import dataclass
 from enum import Enum, auto
-import cocotb, logging, threading, struct, numpy, heapq, json, copy
+import logging, threading, struct, numpy, heapq, json, copy
+import sim_scheduler as cocotb
 import dataclasses
 from operator import attrgetter
 
@@ -613,6 +614,7 @@ class DeviceStream:
     async def _process_queue(self):
         """Process tasks in the queue"""
         self._running = True
+        failed = False
         try:
             while not self._queue.empty():
                 try:
@@ -667,11 +669,17 @@ class DeviceStream:
                     # await self.runtime.start_execution(self._handler)
 
                 # self._queue.task_done()
+        except BaseException:
+            failed = True
+            raise
         finally:
-            await self._reorder_queue.clear()
-            self._running = False
-            self._completion_event.set()  # 标记处理完成
-            self._current_task = None
+            try:
+                if not failed:
+                    await self._reorder_queue.clear()
+            finally:
+                self._running = False
+                self._completion_event.set()
+                self._current_task = None
 
 
 class DeviceManager:
@@ -900,11 +908,11 @@ class StreamScheduler:
                 self._task_queue[self._current_prior].pop(0)
                 count_fail = 0
             else:
+                self._task_queue[self._current_prior].pop(0)
                 self._task_queue[self._current_prior].append((task_param, task_event))
                 count_fail += 1
                 await cocotb.triggers.Timer(10, units="ns")
                 if count_fail > 5:
-                    self._any_device_idle.clear()
                     self._all_device_busy = True
 
     # 添加设备
@@ -1155,7 +1163,7 @@ class DeviceRuntime:
         # if handler.config_id_current == id:
         #     return
 
-        if id > handler.config_num or id < 0:
+        if id >= handler.config_num or id < 0:
             self.log.debug(f"CFG task error, handler: {handler}")
             raise ValueError(
                 f"config id ({id}) is out of range, with total config num {handler.config_num}"
@@ -1243,7 +1251,7 @@ class DeviceRuntime:
 
         if isinstance(h_data, numpy.ndarray) and total_bytes != h_data.nbytes:
             raise ValueError(
-                f"Byte length mismatch: {len(h_bytes)} vs ndarray {h_data.nbytes}"
+                f"Byte length mismatch: {total_bytes} vs ndarray {h_data.nbytes}"
             )
 
         if total_bytes > d_data.size:
@@ -1411,19 +1419,19 @@ class DeviceRuntime:
         reg = self._device_exereg[handler.device_id]
         reg.need_count += 1
 
-        count = 10000
-        while count > 0:
-            if reg.resp_time > cur_time:
-                cur_time = cocotb.utils.get_sim_time(units="ns")
-                if byte_include(reg.exe_reg, en_tile):
-                    break
-                count -= 1
-                if count == 0:
-                    self.log.debug(f"EXE time out")
-                    break
-            await cocotb.triggers.Timer(self._device_fetch_exereg_interval, units="ns")
-
-        reg.need_count -= 1
+        try:
+            count = 10000
+            while count > 0:
+                if reg.resp_time > cur_time:
+                    cur_time = cocotb.utils.get_sim_time(units="ns")
+                    if byte_include(reg.exe_reg, en_tile):
+                        break
+                    count -= 1
+                    if count == 0:
+                        raise TimeoutError(f"execution timeout on stream {handler.stream_id}")
+                await cocotb.triggers.Timer(self._device_fetch_exereg_interval, units="ns")
+        finally:
+            reg.need_count -= 1
 
         handler.exef_time = cocotb.utils.get_sim_time(units="ns")
         self.log.debug(

@@ -1,2 +1,11 @@
 sim_build
 **/__pycache__/
+sim_build*/
+*.pyc
+.pytest_cache/
+results.xml
+dump.fst
+dump.vcd
+build/
+oss-cad-suite/
+oss-cad-suite-*.tgz

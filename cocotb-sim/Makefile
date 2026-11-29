@@ -1,3 +1,37 @@
+# Setup targets do not require cocotb to be installed yet.
+ifneq ($(filter setup-env setup-yosys,$(MAKECMDGOALS)),)
+.PHONY: setup-env setup-yosys
+setup-env:
+	bash scripts/setup_env.sh
+setup-yosys:
+	bash scripts/setup_yosys.sh
+else
+# CUDA LUT runs directly in Python; native simulators use cocotb makefiles.
+ifneq ($(filter cuda-lut compare-cuda-lut setup-cuda-lut,$(MAKECMDGOALS)),)
+SIM := cuda-lut
+endif
+ifeq ($(SIM),cuda-lut)
+CUDA_LUT_ROOT ?= $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../../tensorlut4cgra)
+CUDA_LUT_PYTHON ?= $(CUDA_LUT_ROOT)/.venv/bin/python
+BATCH ?= 1
+JOBS ?= 1
+CONCURRENT ?= 0
+CUDA_LUT_ARGS ?=
+COMPARE_ARGS ?=
+.DEFAULT_GOAL := sim
+.PHONY: sim cuda-lut compare-cuda-lut setup-cuda-lut
+sim:
+	cd "$(CUDA_LUT_ROOT)" && "$(CUDA_LUT_PYTHON)" scripts/run_aufora.py --aufora "$(abspath ..)" --batch $(BATCH) --jobs $(JOBS) $(if $(filter 1,$(CONCURRENT)),--concurrent,) $(CUDA_LUT_ARGS)
+cuda-lut: sim
+compare-cuda-lut:
+	cd "$(CUDA_LUT_ROOT)" && "$(CUDA_LUT_PYTHON)" scripts/compare_verilator.py --aufora "$(abspath ..)" $(COMPARE_ARGS)
+setup-cuda-lut:
+	bash "$(CUDA_LUT_ROOT)/scripts/setup_env.sh"
+	@if [ ! -e .venv ] && [ ! -L .venv ]; then ln -s "$(CUDA_LUT_ROOT)/.venv" .venv; fi
+else
+# Native cocotb and the GPU backend share .venv. Resolve local Python modules
+# here so switching backends does not require extra PYTHONPATH exports.
+export PYTHONPATH := $(CURDIR)/server:$(CURDIR)/workspace$(if $(PYTHONPATH),:$(PYTHONPATH))
 COCOTB_RESOLVE_X ?= ZEROS
 export COCOTB_RESOLVE_X
 
@@ -20,7 +54,7 @@ CGRA     = AuFORAWithAXI
 TOPLEVEL = $(DUT)
 MODULE   = test_cgra
 
-VERILOG_SOURCES += $(PWD)/circuits/$(DUT).v $(PWD)/circuits/$(CGRA).v
+VERILOG_SOURCES += $(CURDIR)/circuits/$(DUT).v $(CURDIR)/circuits/$(CGRA).v
 # VERILOG_SOURCES += $(DUT).v $(CGRA).v
 
 
@@ -62,7 +96,8 @@ else ifeq ($(SIM),verilator)
     EXTRA_ARGS += $(foreach v,$(filter PARAM_%,$(.VARIABLES)), \
         -G$(subst PARAM_,,$(v))=$($(v)))
 
-    EXTRA_ARGS += --threads 16
+    VERILATOR_THREADS ?= 16
+    EXTRA_ARGS += --threads $(VERILATOR_THREADS)
     EXTRA_ARGS += --build-jobs 16
 
     ifeq ($(WAVES),1)
@@ -96,3 +131,7 @@ clean::
 	@rm -f dump.vcd
 	@rm -f $(TOPLEVEL).fst
 	@rm -f results.xml
+
+endif # native cocotb / CUDA LUT
+
+endif # native setup / simulation

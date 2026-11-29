@@ -134,6 +134,7 @@ async def cgra_run_top_intvecadd(dut) -> None:
         for j in range(0,32):
             if oc[i][j] != o[i][j]:
                 print(f"Mismatch at ({i}, {j}): {oc[i][j]} != {o[i][j]}")
+    assert np.array_equal(oc, o), "CGRA GEMM output differs from the reference"
  #prin
 
 # ==============================

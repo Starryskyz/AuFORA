@@ -4,16 +4,13 @@ To be updated
 
 ## Hardware: AXI Plugin CGRA
 
-env script
+以下环境用于 Scala/Chisel 硬件生成；Python 仿真统一使用下文的 `.venv`。
 
-```
+```bash
 conda create -n aufora python=3.12
 conda activate aufora
 conda install -c conda-forge openjdk=8 --no-update-deps
 conda install -c conda-forge sbt --no-update-deps
-pip install "cocotb~=1.9.2"
-pip install cocotbext-axi
-pip install numpy
 ```
 
 run script
@@ -36,24 +33,20 @@ To be updated
 
 ## Cocotb Verification
 
-Install verilator
+原生 cocotb/Verilator 的环境、脚本和说明位于 `cocotb-sim`。
 
-```
-Verilator 5.044
-git clone https://github.com/verilator/verilator.git
-cd verilator
-git checkout v5.044
-autoconf
-./configure
-make -j8
-export PATH=xxx/verilator/bin:$PATH
+```bash
+cd cocotb-sim
+bash scripts/setup_env.sh
+source .venv/bin/activate
+make -j8 SIM=verilator
 ```
 
+需要 CUDA LUT 自动综合时，可在同一目录安装 Yosys：
 
-run script
+```bash
+make setup-yosys
+```
 
-```
-export PYTHONPATH=$(pwd)/server:$PYTHONPATH
-export PYTHONPATH=$(pwd)/workspace:$PYTHONPATH
-make [-j8]
-```
+原生 Verilator 仿真直接编译 RTL；CUDA LUT 由后端按需自动综合。
+具体安装命令和环境布局见 [仿真说明](cocotb-sim/README.md)。

@@ -1,58 +1,86 @@
-# Cocotb-CGRA-Simulator
-
-#### author:zevick
-
-## 链接
-
-[https://github.com/orgs/FDU-ME-ARC/repositories](https://github.com/orgs/FDU-ME-ARC/repositories)
-
-[https://github.com/cocotb/cocotb](https://github.com/cocotb/cocotb)
-
-
-## 环境安装
-```bash
-conda create -n cocotb python=3.12
-conda activate cocotb
-pip install "cocotb~=1.9.2"
-pip install cocotbext-axi
-pip install numpy
-
-# 推荐从源码编译下载 Verilator 5.044
-git clone https://github.com/verilator/verilator.git
-cd verilator
-git checkout v5.044
-autoconf
-./configure
-make -j8
-export PATH=xxx/verilator/bin:$PATH
-```
+# Cocotb CGRA Simulator
 
 ## 快速开始
 
-### 指定仿真器
-
-在`Makefile`中自行选择一个仿真器
-```
-SIM ?= icarus
-SIM ?= verilator
-```
-
-### 运行IntVecAdd示例（Python）
-
-将`Makefile`中修改为`MODULE = $(DUT)`
+以下命令均在 **AuFORA/cocotb-sim/** 执行，使用原生 cocotb/Verilator 仿真：
 
 ```bash
-export PYTHONPATH=$(pwd)/server:$PYTHONPATH
-export PYTHONPATH=$(pwd)/workspace:$PYTHONPATH
-make [-j8]
+bash scripts/setup_env.sh
+source .venv/bin/activate
+make -j8 SIM=verilator
 ```
+
+Python 依赖只有 `requirements.txt` 中的 cocotb、cocotbext-axi 和 NumPy。
+安装脚本创建或复用本目录 `.venv`，无需启动 GPU 项目或配置 CUDA。
+Makefile 自动加入 `server/` 和 `workspace/` 的 Python 导入路径。
+
+## 依赖安装
+
+### 1. Python environment
+
+推荐使用 Python 3.12。`scripts/setup_env.sh` 优先使用 uv；没有 uv 时使用
+venv/pip。已有 `.venv` 可直接激活，环境布局见 [ENVIRONMENT.md](ENVIRONMENT.md)。
+
+### 2. Verilator
+
+将 Verilator 和 C++ 编译器加入 PATH，当前工作区已验证 Verilator 5.044：
+
+```bash
+verilator --version
+```
+
+`make SIM=verilator` 直接编译 `circuits/test_cgra.v` 和
+`circuits/AuFORAWithAXI.v`，不需要先运行 Yosys。
+`VERILATOR_THREADS` 控制每实例线程数，默认 16，例如：
+
+```bash
+make SIM=verilator VERILATOR_THREADS=32 SIM_BUILD=sim_build_verilator32
+```
+
+改变线程数时使用独立的 `SIM_BUILD`，避免复用其他配置的二进制。
+
+### 3. Yosys download
+
+Yosys 供 CUDA LUT 后端自动综合使用，原生 Verilator 仿真无需此步骤。
+从 **本目录**下载指定的 OSS CAD Suite：
+
+```bash
+curl -L -O https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-10-02/oss-cad-suite-linux-x64-20261002.tgz
+
+mkdir -p oss-cad-suite
+
+tar -xf oss-cad-suite-linux-x64-20261002.tgz \
+    -C oss-cad-suite \
+    --strip-components=1
+
+export PATH="$PWD/oss-cad-suite/bin:$PATH"
+yosys -V
+```
+
+也可用 `bash scripts/setup_yosys.sh` 或 `make setup-yosys` 安装同一版本。
+安装位置为本目录 `oss-cad-suite/`；脚本将压缩包缓存到 `build/downloads/`。
+该发行包适用于 Linux x86_64，包含 Yosys/ABC。已有安装通过 `YOSYS` 指定。
+
+## CUDA LUT 的自动综合
+
+启用 CUDA LUT 仿真时，后端会在模型缓存缺失或 RTL/综合前端改变时自动调用
+Yosys。无需手动预综合。若 Yosys 安装在本目录，启动前设置：
+
+```bash
+export YOSYS="$PWD/oss-cad-suite/bin/yosys"
+make cuda-lut
+```
+
+原生 `make SIM=verilator` 直接编译 RTL，不经过这一步。
+
+## 原生 server 与 C++ API
 
 ### 运行server与C++ API示例（C++）
 
 将`Makefile`中修改为`MODULE = $(SERVER)`
 
 ```bash
-export PYTHONPATH=$(pwd)/server:$PYTHONPATH
+source .venv/bin/activate
 make
 ```
 
