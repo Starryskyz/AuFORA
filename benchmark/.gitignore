@@ -1,0 +1,11 @@
+*.ll
+*.dot
+*.png
+*.json
+*.bit
+*.txt
+*.il
+*.tcl
+*.mlir
+*.log
+adora-cc-ir*
