@@ -77,7 +77,8 @@ make cuda-lut BATCH=1 JOBS=10        # 同一实例顺序执行十次，输入�
 make cuda-lut BATCH=32 JOBS=1        # 三十二个独立实例
 ```
 
-入口直接运行本目录 `scripts/run_aufora.py`，源码为 `src/cuda_lut/`。
+入口统一运行本目录 `scripts/run_benchmark.py`，默认 `BENCHMARK=gemm`，源码为
+`src/cuda_lut/`。原 `scripts/run_aufora.py` 保留为兼容入口。
 `BATCH` 是独立实例数，`JOBS` 是每实例任务数；任务之间不复位。
 `CONCURRENT=1` 可用多个 stream 竞争同一实例。
 
@@ -95,6 +96,9 @@ make cuda-lut CUDA_LUT_ARGS="--rebuild"
 
 该步骤保留 SRAM，只把普通逻辑映射为 CUDA LUT。原生 `make SIM=verilator`
 直接编译 RTL，不经过这一步。详细流程见 [综合说明](docs/synthesis.md)。
+
+新例子只需增加一个十几行的适配文件，再运行 `make cuda-lut BENCHMARK=名字`，
+无需修改核心或复制启动脚本。详见 [添加 benchmark](docs/adding_benchmark.md)。
 
 ## 比较与测试
 

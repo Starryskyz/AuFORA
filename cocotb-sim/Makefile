@@ -15,6 +15,7 @@ endif
 ifeq ($(SIM),cuda-lut)
 CUDA_LUT_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 CUDA_LUT_PYTHON ?= $(CUDA_LUT_ROOT)/.venv/bin/python
+BENCHMARK ?= gemm
 BATCH ?= 1
 JOBS ?= 1
 CONCURRENT ?= 0
@@ -23,9 +24,10 @@ COMPARE_ARGS ?=
 .DEFAULT_GOAL := sim
 .PHONY: sim cuda-lut compare-cuda-lut
 sim:
-	"$(CUDA_LUT_PYTHON)" "$(CUDA_LUT_ROOT)/scripts/run_aufora.py" --aufora "$(abspath $(CUDA_LUT_ROOT)/..)" --batch $(BATCH) --jobs $(JOBS) $(if $(filter 1,$(CONCURRENT)),--concurrent,) $(CUDA_LUT_ARGS)
+	"$(CUDA_LUT_PYTHON)" "$(CUDA_LUT_ROOT)/scripts/run_benchmark.py" --benchmark $(BENCHMARK) --aufora "$(abspath $(CUDA_LUT_ROOT)/..)" --batch $(BATCH) --jobs $(JOBS) $(if $(filter 1,$(CONCURRENT)),--concurrent,) $(CUDA_LUT_ARGS)
 cuda-lut: sim
 compare-cuda-lut:
+	@if [ "$(BENCHMARK)" != gemm ]; then echo "The comparison script currently supports GEMM only." >&2; exit 2; fi
 	"$(CUDA_LUT_PYTHON)" "$(CUDA_LUT_ROOT)/scripts/compare_verilator.py" --aufora "$(abspath $(CUDA_LUT_ROOT)/..)" $(COMPARE_ARGS)
 else
 # Native cocotb and the GPU backend share .venv. Resolve local Python modules

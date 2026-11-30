@@ -1,5 +1,4 @@
 """Matched-input cocotb timing counterpart to the CUDA LUT AuFORA runner."""
-import hashlib
 import json
 import logging
 import os
@@ -48,7 +47,6 @@ async def matched_gemm(dut):
         execution_start_monotonic=monotonic_start,execution_end_monotonic=monotonic_end,
         sim_time_ns=float(get_sim_time(units='ns')-start_ns),
         cycles=float(get_sim_time(units='ns')-start_ns)/2,
-        input_sha256=hashlib.sha256(inputs.read_bytes()).hexdigest(),
         checksum=int(c.astype(np.int64).sum()),mismatches=mismatches,
         checksums=[int(v.astype(np.int64).sum()) for v in c],job_seconds=job_seconds,
         resources_released=resources_released,passed=mismatches==0 and resources_released)

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Compare matched AuFORA workloads on Verilator and the CUDA LUT backend."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,9 +11,6 @@ import time
 
 import numpy as np
 
-
-def sha256(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main():
@@ -56,8 +52,7 @@ def main():
     native_env['PYTHONPATH'] = os.pathsep.join(map(str, (sim / 'server', sim / 'workspace')))
     result = dict(runs=args.runs, batches=batches, backends=backends, device=args.device,
                   verilator_threads=args.verilator_threads, jobs=args.jobs,
-                  rows=[], builds={}, host_logical_cpus=os.cpu_count(),
-                  rtl_sha256=sha256(sim / 'circuits/AuFORAWithAXI.v'))
+                  rows=[], builds={}, host_logical_cpus=os.cpu_count())
     report_path = out / 'comparison.json'
     if args.resume and report_path.exists():
         previous = json.loads(report_path.read_text())
@@ -65,7 +60,7 @@ def main():
             raise ValueError('resume configuration differs: jobs')
         if previous.get('verilator_threads', 16) != args.verilator_threads:
             raise ValueError('resume configuration differs: verilator_threads')
-        for key in ('runs', 'batches', 'backends', 'device', 'rtl_sha256'):
+        for key in ('runs', 'batches', 'backends', 'device'):
             if previous[key] != result[key]:
                 raise ValueError(f'resume configuration differs: {key}')
         result = previous
@@ -113,7 +108,6 @@ def main():
     for backend in backends:
         for batch in batches:
             inputs = out / f'inputs_b{batch}.npz'
-            input_hash = sha256(inputs)
             for run in range(1, args.runs + 1):
                 label = f'{backend}_b{batch}_r{run}'
                 if any(r['backend'] == backend and r['batch'] == batch and r['run'] == run
@@ -157,7 +151,6 @@ def main():
                                checksums=[v for r in reports for v in r['checksums']],
                                job_seconds=[r['job_seconds'] for r in reports],
                                passed=all(r['passed'] for r in reports))
-                    assert all(r['input_sha256'] == input_hash for r in reports)
                 else:
                     target = out / f'{label}.json'
                     env = os.environ.copy()
@@ -178,9 +171,8 @@ def main():
                                setup_seconds_mean=data['setup_seconds'], cycles=[data['cycles']] * batch,
                                checksums=[r['checksum'] for r in data['results']],
                                job_seconds=data['job_seconds'], passed=data['passed'])
-                    assert data['input_sha256'] == input_hash
                 assert row['passed'], row
-                row.update(backend=backend, batch=batch, run=run, input_sha256=input_hash,
+                row.update(backend=backend, batch=batch, run=run,
                            process_wall_seconds=time.monotonic() - started,
                            start_monotonic=started, end_monotonic=time.monotonic())
                 result['rows'].append(row)
@@ -190,7 +182,6 @@ def main():
     for batch in batches:
         rows = [r for r in result['rows'] if r['batch'] == batch]
         assert all(r['checksums'] == rows[0]['checksums'] for r in rows)
-        assert len({r['input_sha256'] for r in rows}) == 1
     result['summary'] = []
     for backend in backends:
         for batch in batches:

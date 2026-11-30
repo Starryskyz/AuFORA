@@ -12,6 +12,7 @@ cocotb-sim/
 ├── scripts/
 │   ├── setup_env.sh           # 原生安装；--cuda 添加 GPU 依赖
 │   ├── setup_yosys.sh
+│   ├── run_benchmark.py       # 通用启动入口
 │   ├── run_aufora.py
 │   ├── compare_verilator.py
 │   └── profile_aufora.py
