@@ -150,6 +150,11 @@ adoracc.py build/kernel/kernel.mlir \
 优化后的 MLIR 为 `build/kernel/kernel_opt.mlir`；中间 IR 与 CDFG 位于
 `build/kernel/adora-cc-ir/` 下的 `0_kernels/`、`1_kernels_opt/`、`2_dfgs/` 和 `tempfiles/`。
 
+块搬运允许包含冗余数据：扩展到整行的维度从第 0 列搬入，IOB 按原有计算偏移和
+循环范围访问有效元素。cocotb 调用代码将带冗余区域的输出块原始内容预载到单独分配的
+输出缓冲区，再计算并整体回读，以保留未更新的边界；计算输入、输出的 bank 分配策略不变。
+例如 Jacobi2D 搬运 `30×32` 的完整行块，仅更新其中 `30×30` 个点。
+
 使用上文硬件生成的 AuFORA 架构文件，生成 cocotb 调用代码：
 
 ```bash

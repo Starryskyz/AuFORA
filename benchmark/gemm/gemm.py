@@ -3,7 +3,7 @@
 Copyright (c) 2025 ADORA
 All rights reserved.
 Automatically generated file for pytest/cocotb based CGRA call function from ADORA.
-Generated on: 2026-11-30 13:54:19
+Generated on: 2026-11-30 19:05:43
 
 """
 from test_runif import DeviceData, DeviceConfig, DeviceStream, DeviceRuntime
@@ -283,7 +283,7 @@ async def aux_stream_pingpong_init(
 ## ===----------------------------------------------------------------------===//
 ## Configuration Data 
 ## ===----------------------------------------------------------------------===//
-""" kernel: gemm,  cfgNum: 49"""
+""" kernel: gemm,  cfgNum: 51"""
 cfgbit_gemm = [
 		0x0000, 0x0000, 0x0008,
 		0x0100, 0x0080, 0x0009,
@@ -294,23 +294,29 @@ cfgbit_gemm = [
 		0x0000, 0x0000, 0x0020,
 		0x0002, 0x0000, 0x0030,
 		0x0003, 0x0008, 0x0031,
-		0x1000, 0x0000, 0x00f8,
+		0x0004, 0x0000, 0x0041,
+		0x0000, 0x2000, 0x0060,
+		0x0000, 0x0000, 0x00f8,
 		0x0100, 0x0080, 0x00f9,
 		0x0000, 0x8001, 0x00fa,
 		0x0000, 0x0100, 0x00fb,
 		0x0000, 0x0000, 0x00fc,
 		0x8000, 0x0238, 0x00fd,
 		0x0008, 0x0000, 0x00fe,
-		0x0000, 0x0000, 0x0100,
+		0x1000, 0x0000, 0x0100,
 		0x0100, 0x0000, 0x0101,
 		0x0000, 0x0001, 0x0102,
 		0x0000, 0x0100, 0x0103,
 		0x0000, 0x0000, 0x0104,
-		0x8000, 0x0230, 0x0105,
+		0x8000, 0x0228, 0x0105,
 		0x0008, 0x0000, 0x0106,
-		0x0000, 0x0008, 0x0108,
-		0x0400, 0x0000, 0x0110,
-		0x1001, 0x0060, 0x0121,
+		0x1001, 0x0000, 0x0110,
+		0x0001, 0x00d0, 0x0119,
+		0x0003, 0x0000, 0x0120,
+		0x0003, 0x0010, 0x0121,
+		0x0100, 0x0000, 0x0128,
+		0x0000, 0x0000, 0x0129,
+		0x0000, 0x0000, 0x0148,
 		0x8000, 0x0000, 0x01e8,
 		0x0100, 0xf080, 0x01e9,
 		0x07ff, 0x8001, 0x01ea,
@@ -323,17 +329,13 @@ cfgbit_gemm = [
 		0xfe00, 0x0107, 0x01f3,
 		0x0000, 0x0000, 0x01f4,
 		0x8000, 0x0000, 0x01f5,
-		0x0202, 0x0000, 0x01f8,
-		0x0000, 0x0001, 0x0200,
-		0x0003, 0x0050, 0x0209,
-		0x0011, 0x0018, 0x0211,
-		0x0000, 0x1000, 0x0212,
-		0x0000, 0x0804, 0x0213,
-		0x0000, 0x0010, 0x0214,
-		0x0001, 0x0000, 0x0218,
-		0x4000, 0x0080, 0x0220,
-		0x0003, 0x0000, 0x0230,
-		0x0003, 0x0040, 0x0231,
+		0x1000, 0x0000, 0x01f8,
+		0x1200, 0x0000, 0x0200,
+		0x0011, 0x0010, 0x0209,
+		0x0000, 0x1000, 0x020a,
+		0x0000, 0x0804, 0x020b,
+		0x0000, 0x0010, 0x020c,
+		0x0003, 0x0048, 0x0211,
 	]
 
 
@@ -362,11 +364,11 @@ async def gemm(runtime: DeviceRuntime, arg_0: ndarray, arg_1: ndarray, arg_2: nd
     iptrs.append(DeviceData(0x0, 4096))
 
     
-    ## %4 = ADORA.LocalMemAlloc memref<32x32xi32>  {Id = "3", KernelName = "gemm"}
-    data_ptr.append(DeviceData(0x14000, 4096))
+    ## %4 = ADORA.LocalMemAlloc memref<2xi32>  {Id = "3", KernelName = "gemm"}
+    data_ptr.append(DeviceData(0x14000, 8))
     
-    ## %5 = ADORA.LocalMemAlloc memref<2xi32>  {Id = "4", KernelName = "gemm"}
-    data_ptr.append(DeviceData(0x10000, 8))
+    ## %5 = ADORA.LocalMemAlloc memref<32x32xi32>  {Id = "4", KernelName = "gemm"}
+    data_ptr.append(DeviceData(0x10000, 4096))
     
     ### gemm
     data_ptr.append(iptrs)
@@ -380,16 +382,16 @@ async def gemm(runtime: DeviceRuntime, arg_0: ndarray, arg_1: ndarray, arg_2: nd
     
 
     
-    ## ADORA.BlockStore %5, %alloca [] : memref<2xi32> -> memref<i32>  {Id = "4", KernelName = "gemm"}
-    odata.append(int32_t_3)
-    optrs.append(DeviceData(0x10000, 4))
-    olen.append(4)
-    
-    ## ADORA.BlockStore %4, %arg2 [0, 0] : memref<32x32xi32> -> memref<32x32xi32>  {Id = "3", KernelName = "gemm"}
+    ## ADORA.BlockStore %5, %arg2 [0, 0] : memref<32x32xi32> -> memref<32x32xi32>  {Id = "4", KernelName = "gemm"}
     odata.append(arg_2[0:0+32,0:0+32])
-    optrs.append(DeviceData(0x14000, 4096))
+    optrs.append(DeviceData(0x10000, 4096))
     olen.append(4096)
 
+    
+    ## ADORA.BlockStore %4, %alloca [] : memref<2xi32> -> memref<i32>  {Id = "3", KernelName = "gemm"}
+    odata.append(int32_t_3)
+    optrs.append(DeviceData(0x14000, 4))
+    olen.append(4)
     await aux_stream(
     	stream=stream, config=configs,
     	iptrs=iptrs, idata=idata,

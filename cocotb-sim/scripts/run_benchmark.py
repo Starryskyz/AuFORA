@@ -82,7 +82,8 @@ def main():
         logging.disable(logging.INFO)
     started = time.monotonic()
     workspace = Path(args.aufora).resolve() / 'cocotb-sim'
-    sys.path[:0] = [str(workspace/'workspace'), str(workspace/'server')]
+    sys.path[:0] = [str(workspace/'workspace'), str(workspace/'server'),
+                   str(workspace.parent/'benchmark'/args.benchmark)]
     benchmark = importlib.import_module(f'benchmarks.{args.benchmark}')
     cases = make_cases(benchmark, args)
     backend = AuFORABackend(args.aufora, batch=args.batch, device=args.device,

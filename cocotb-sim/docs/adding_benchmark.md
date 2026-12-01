@@ -4,18 +4,20 @@
 批量、顺序任务和报告由同一个运行器处理。
 
 ```text
-workspace/
-├── gemm.py                   # 外部工具生成，不修改
-├── vecadd.py                 # 新生成的驱动
-└── benchmarks/
-    ├── __init__.py
-    ├── gemm.py               # 当前 GEMM 的输入/校验适配
-    └── vecadd.py             # 新例子的输入/校验适配
+AuFORA/
+├── benchmark/
+│   └── vecadd/vecadd.py      # 编译器生成的驱动，不修改
+└── cocotb-sim/workspace/
+    ├── gemm.py               # 保留原有 GEMM 驱动入口
+    └── benchmarks/
+        ├── __init__.py
+        ├── gemm.py           # 当前 GEMM 的输入/校验适配
+        └── vecadd.py         # 新例子的输入/校验适配
 ```
 
 ## 最小适配文件
 
-假设生成的 `workspace/vecadd.py` 提供异步函数
+假设生成的 `AuFORA/benchmark/vecadd/vecadd.py` 提供异步函数
 `vecadd(runtime, a, b, out)`，处理长度 128 的 int32 向量加法。
 添加 `workspace/benchmarks/vecadd.py`：
 
@@ -35,6 +37,9 @@ def make_case(rng):
 
     return (a, b, out), check
 ```
+
+运行器会将所选例子的 `benchmark/<名字>/` 加入模块搜索路径，不需要复制生成文件。
+当前已提供 `gemm`、`fir`、`conv`、`jacobi2d`、`mvt` 五个适配入口。
 
 每个例子只提供两个入口：
 

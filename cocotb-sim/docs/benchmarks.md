@@ -20,3 +20,22 @@ CUDA 首次任务约 3.50 s，随后每次约 1.55 s。
 
 迁移前原始数据所在的 AuFORA 根目录 `build/` 已清理，上表仅保留历史测量摘要。
 新测量写入 `cocotb-sim/build/`。任务执行与初始化时间应使用同一计时口径比较。
+
+## 五种 kernel 在一次初始化后顺序运行
+
+2026-11-30 实测，顺序为 GEMM → FIR → conv → Jacobi2D → MVT。
+两端均为一个实例、一个 runtime，中途不复位，每项结束后同步、校验并检查资源释放。
+使用共享 NPZ 输入；Verilator 为 32 线程，CUDA LUT 使用 RTX 4090（GPU 0）。
+GEMM 沿用 `workspace/gemm.py`，其余四项直接使用 `benchmark/<名字>/` 中生成的驱动。
+
+| 计时口径（三轮平均） | Verilator | CUDA LUT |
+|---|---:|---:|
+| 五项执行合计 | 33.71 s | 29.66 s |
+| 含 Python 启动和一次初始化 | 43.37 s | 43.63 s |
+
+Verilator 执行时间范围为 31.36–36.17 s，CUDA LUT 为 14.08–42.16 s。
+GPU 0 同时存在其他计算进程，因此这组三轮均值不能当作独占 GPU 的稳定性能。
+两端三轮共 30 次 kernel 执行均通过校验。RTL 编译和 Yosys 综合不计入上表。
+
+复现命令：`python scripts/compare_kernel_sequence.py --runs 3 --verilator-threads 32`。
+逐项耗时、原始输入和完整报告保存在 `build/kernel_sequence_compare/`。

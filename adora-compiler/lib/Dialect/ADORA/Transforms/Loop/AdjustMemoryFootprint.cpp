@@ -84,6 +84,17 @@ namespace
   };
 } // namespace
 
+// Whole dimensions copied by DMA must start at zero. Retaining the original
+// affine indices relative to that origin lets IOBs skip the redundant data.
+static void rebaseFullDimensions(MemRefType source, ArrayRef<int64_t> shape,
+                                 SmallVectorImpl<AffineExpr> &origins) {
+  if (!source.hasStaticShape() || source.getRank() != shape.size())
+    return;
+  for (unsigned r = 0; r < shape.size(); ++r)
+    if (shape[r] == source.getDimSize(r))
+      origins[r] = getAffineConstantExpr(0, source.getContext());
+}
+
 /// @brief Find the max space accessed of a single memref load/store in affine for loop
 /// @param forOp Only walk within this for-looop level, and outer level will not be considered
 /// @return the access count(not footprint) of a single memref load/store * databits  
@@ -806,6 +817,7 @@ int AdjustMemoryFootprintPass::ExplicitKernelDataBLockLoadStore(ADORA::KernelOp 
     //// Fix the shape of newMemRefShape to burst a sequential DMA quest as possible
     SmallVector<int64_t> FilledNewMemRefShape = \
       FillMemRefShape(/*ToFillShape=*/(ArrayRef<int64_t>)newMemRefShape, /*TargetMemref=*/memRefType/*,Aligned=BITS_64*/ );
+    rebaseFullDimensions(memRefType, FilledNewMemRefShape, memExprs);
     // llvm::errs() << "FilledNewMemRefShape Shape: ";
     // for(int r = 0; r < FilledNewMemRefShape.size(); r++){
     //   llvm::errs() << FilledNewMemRefShape[r] << " ";
@@ -1078,6 +1090,7 @@ int AdjustMemoryFootprintPass::ExplicitKernelDataBLockLoadStore(ADORA::KernelOp 
       //// Fix the shape of newMemRefShape to burst a sequential DMA quest as possible
       SmallVector<int64_t> FilledNewMemRefShape = \
         FillMemRefShape(/*ToFillShape=*/(ArrayRef<int64_t>)newMemRefShape, /*TargetMemref=*/memRefType/*,Aligned=BITS_64*/ );
+      rebaseFullDimensions(memRefType, FilledNewMemRefShape, memExprs);
 
       /////////
       /// Step 3 :Create DataBlockLoadOp and replace original Memref in loadOp 
@@ -1350,15 +1363,18 @@ int AdjustMemoryFootprintPass::ExplicitKernelDataBLockLoadStore(ADORA::KernelOp 
     //// Fix the shape of newMemRefShape to burst a sequential DMA quest as possible
     SmallVector<int64_t> FilledNewMemRefShape = \
       FillMemRefShape(/*ToFillShape=*/(ArrayRef<int64_t>)newMemRefShape, /*TargetMemref=*/memRefType/*,Aligned=BITS_64*/ );
+    rebaseFullDimensions(memRefType, FilledNewMemRefShape, memExprs);
     AffineMap memIVmap = AffineMap::get(IVs.size(), /*symbolCount=*/0, memExprs, builder.getContext());   /// stores corresponding AffineMap of above memIVs
     MemRefType newMemRef = MemRefType::get( (ArrayRef<int64_t>)FilledNewMemRefShape, memRefType.getElementType());
 
-    ADORA::LocalMemAllocOp  BlockAlloc = builder.create<ADORA::LocalMemAllocOp>\
-                (Kernel.getLoc(), newMemRef);
-    // ADORA::DataBlockLoadOp BlockLoad = builder.create<ADORA::DataBlockLoadOp>\
-    //             (Kernel.getLoc(), memref, memIVmap, IVs, memRefType);
+    auto BlockAlloc = builder.create<ADORA::LocalMemAllocOp>(Kernel.getLoc(), newMemRef);
+    // Preserve redundant elements in the separately allocated output buffer.
+    // DMA initialization is not a computational load and must not merge the
+    // input/output IOB banks selected by dependence analysis and mapping.
+    if (rank > 0 && FilledNewMemRefShape != newMemRefShape)
+      BlockAlloc->setAttr("PreserveContents", builder.getUnitAttr());
     Kernel.getOperation()->getBlock()->push_back(BlockAlloc);
-    BlockAlloc.getOperation()->moveBefore(Kernel);
+    BlockAlloc->moveBefore(Kernel);
     BlockAlloc.setKernelName(Kernel.getKernelName());
     BlockAlloc.setId(std::to_string(BlockLoadStoreOpId));
 

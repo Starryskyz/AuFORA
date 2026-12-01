@@ -75,6 +75,14 @@ source .venv/bin/activate
 make cuda-lut                       # 单实例、一次任务
 make cuda-lut BATCH=1 JOBS=10        # 同一实例顺序执行十次，输入不同
 make cuda-lut BATCH=32 JOBS=1        # 三十二个独立实例
+
+# 其他 C benchmark，直接使用 ../benchmark/ 下编译生成的驱动
+make cuda-lut BENCHMARK=fir
+make cuda-lut BENCHMARK=conv
+make cuda-lut BENCHMARK=jacobi2d
+make cuda-lut BENCHMARK=mvt
+# 同样支持批量和顺序任务
+make cuda-lut BENCHMARK=jacobi2d BATCH=2 JOBS=2
 ```
 
 入口统一运行本目录 `scripts/run_benchmark.py`，默认 `BENCHMARK=gemm`，源码为
@@ -88,7 +96,10 @@ make cuda-lut BATCH=32 JOBS=1        # 三十二个独立实例
 `CUDA_LUT_ARGS="--yosys /path/to/yosys"` 指定。
 
 模型、综合日志和签名写入 `build/model/`；CUDA 库缓存为 `build/cuda/`。
-默认结果为 `build/gemm_result.json`。需要强制重综合时：
+默认结果为 `build/<BENCHMARK>_result.json`，例如 `build/jacobi2d_result.json`。
+四个新例子与 Verilator 使用同一份生成驱动，输入和结果校验在
+`workspace/benchmarks/<名字>.py` 中；Jacobi2D 同时校验边界，MVT 校验两个输出。
+需要强制重综合时：
 
 ```bash
 make cuda-lut CUDA_LUT_ARGS="--rebuild"
@@ -113,6 +124,16 @@ CUDA 测试与比较需先安装 `make setup-cuda-lut`。比较仅包含 Verilat
 使用相同输入并校验每次输出，分别记录执行时间和含启动/初始化的总耗时。
 非默认线程数用独立 Verilator 编译目录。测试只覆盖实际 CGRA SRAM、运行时和 GEMM。
 架构与计时口径见 [架构说明](docs/architecture.md)、[计时说明](docs/benchmarks.md)。
+
+比较五种 kernel 在同一次初始化后的顺序执行：
+
+```bash
+python scripts/compare_kernel_sequence.py --runs 2 --verilator-threads 32
+```
+
+顺序为 GEMM → FIR → conv → Jacobi2D → MVT。每端只创建一次 runtime，kernel 之间不复位，
+每项执行后同步并校验。输入共享文件、逐项耗时和两轮平均结果保存在
+`build/kernel_sequence_compare/`；RTL 编译时间与执行计时分开记录。
 
 ## 原生 server 与 C++ API
 

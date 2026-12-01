@@ -644,6 +644,36 @@ namespace
                   << "))";
       }
 
+      if (op->hasAttr("PreserveContents")) {
+        // Initialize the output bank selected by the mapper. This is a DMA
+        // copy, not an IOB load: normal input/output bank separation is kept.
+        ADORA::DataBlockStoreOp store;
+        for (auto *user : op.getResult().getUsers())
+          if (auto candidate = dyn_cast<ADORA::DataBlockStoreOp>(user))
+            store = candidate;
+        if (!store)
+          return op.emitOpError("preserved output has no BlockStore"), false;
+        std::string host = _pytestemitter->lookupName(store.getTargetMemref());
+        host += "[";
+        for (unsigned r = 0; r < ResultShape.size(); ++r) {
+          AffineExpr expr = store.getAffineMap().getResult(r);
+          std::string start;
+          if (auto constant = expr.dyn_cast<AffineConstantExpr>())
+            start = std::to_string(constant.getValue());
+          else if (auto dim = expr.dyn_cast<AffineDimExpr>())
+            start = _pytestemitter->lookupName(store.getMapOperands()[dim.getPosition()]);
+          else
+            return op.emitOpError("unsupported preserved-output offset"), false;
+          host += (r ? "," : "") + start + ":" + start + "+" + std::to_string(ResultShape[r]);
+        }
+        host += "]";
+        indent() << "idata.append(" << host << ")\n";
+        std::string init_ptr = alloc_ptr.str();
+        init_ptr.replace(0, std::string("data_ptr").size(), "iptrs");
+        indent() << init_ptr << "\n";
+        return true;
+      }
+
       indent() << alloc_ptr.str() << "\n";
 
       return true;
